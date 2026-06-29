@@ -124,6 +124,8 @@ export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(getDateKey())
   const [isLoading, setIsLoading] = useState(true)
   const [saveStatus, setSaveStatus] = useState("")
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
+  const [draftTaskTitle, setDraftTaskTitle] = useState("")
 
   useEffect(() => {
     async function loadPlan() {
@@ -272,6 +274,36 @@ export default function DashboardPage() {
       ...plan,
       tasks: updatedTasks,
     })
+  }
+
+  function startEditingTask(task: Task) {
+    setEditingTaskId(task.id)
+    setDraftTaskTitle(task.title)
+  }
+
+  function cancelEditingTask() {
+    setEditingTaskId(null)
+    setDraftTaskTitle("")
+  }
+
+  function saveEditedTask(taskId: number) {
+    if (!plan) return
+
+    const cleanedTitle = draftTaskTitle.trim()
+
+    if (!cleanedTitle) return
+
+    const updatedTasks = plan.tasks.map((task) =>
+      task.id === taskId ? { ...task, title: cleanedTitle } : task
+    )
+
+    void savePlan({
+      ...plan,
+      tasks: updatedTasks,
+    })
+
+    setEditingTaskId(null)
+    setDraftTaskTitle("")
   }
 
   if (isLoading) {
@@ -533,11 +565,19 @@ export default function DashboardPage() {
 
         <div className="grid gap-6 lg:grid-cols-[0.75fr_1.25fr]">
           <div className="rounded-[2rem] border border-[#f3d6dc] bg-white/90 p-7 shadow-xl shadow-[#f8c8d0]/30 backdrop-blur">
-            <h2 className="text-2xl font-bold text-[#223127]">
-              {isDaily
-                ? `Tiny steps for ${formatShortDate(selectedDate)}`
-                : "My tiny steps"}
-            </h2>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold text-[#223127]">
+                  {isDaily
+                    ? `Tiny steps for ${formatShortDate(selectedDate)}`
+                    : "My tiny steps"}
+                </h2>
+
+                <p className="mt-2 text-sm text-[#6b7a70]">
+                  Edit any task to personalize your plan.
+                </p>
+              </div>
+            </div>
 
             <div className="mt-5 h-4 overflow-hidden rounded-full bg-[#dbeac7]">
               <div
@@ -552,42 +592,84 @@ export default function DashboardPage() {
                 const isCompleted = isTaskCompletedForSelectedDate(task.id)
 
                 return (
-                  <label
+                  <div
                     key={task.id}
-                    className="flex cursor-pointer items-start gap-4 rounded-3xl border border-[#efe6df] bg-white p-4 transition hover:border-[#9caf88] hover:bg-[#f6faef]"
+                    className="rounded-3xl border border-[#efe6df] bg-white p-4 transition hover:border-[#9caf88] hover:bg-[#f6faef]"
                   >
-                    <input
-                      type="checkbox"
-                      checked={isCompleted}
-                      onChange={() => toggleTask(task.id)}
-                      className="mt-1 h-5 w-5 accent-[#3f7d58]"
-                    />
+                    <div className="flex items-start gap-4">
+                      <input
+                        type="checkbox"
+                        checked={isCompleted}
+                        onChange={() => toggleTask(task.id)}
+                        className="mt-1 h-5 w-5 accent-[#3f7d58]"
+                      />
 
-                    <div>
-                      <div
-                        className={
-                          isCompleted
-                            ? "font-semibold text-[#9aa59d] line-through"
-                            : "font-semibold text-[#223127]"
-                        }
-                      >
-                        {task.title}
+                      <div className="flex-1">
+                        {editingTaskId === task.id ? (
+                          <div>
+                            <input
+                              value={draftTaskTitle}
+                              onChange={(event) =>
+                                setDraftTaskTitle(event.target.value)
+                              }
+                              className="w-full rounded-2xl border border-[#dbeac7] bg-white px-4 py-3 font-semibold text-[#223127] outline-none focus:border-[#9caf88] focus:ring-4 focus:ring-[#dbeac7]"
+                              placeholder="Write your tiny task"
+                            />
+
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button
+                                onClick={() => saveEditedTask(task.id)}
+                                className="rounded-2xl bg-[#3f7d58] px-4 py-2 text-sm font-bold text-white"
+                              >
+                                Save task
+                              </button>
+
+                              <button
+                                onClick={cancelEditingTask}
+                                className="rounded-2xl border border-[#dbeac7] bg-white px-4 py-2 text-sm font-bold text-[#3f7d58]"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div
+                              className={
+                                isCompleted
+                                  ? "font-semibold text-[#9aa59d] line-through"
+                                  : "font-semibold text-[#223127]"
+                              }
+                            >
+                              {task.title}
+                            </div>
+
+                            <div className="mt-1 text-sm text-[#6b7a70]">
+                              Unlocks:{" "}
+                              <span className="font-medium text-[#3f7d58]">
+                                {task.unlockAsset}
+                              </span>
+                            </div>
+
+                            {isDaily && completionCount > 0 && (
+                              <div className="mt-2 inline-block rounded-full bg-[#f6faef] px-3 py-1 text-xs font-bold text-[#3f7d58]">
+                                Upgrade stage {Math.min(completionCount, 5)}
+                              </div>
+                            )}
+                          </>
+                        )}
                       </div>
 
-                      <div className="mt-1 text-sm text-[#6b7a70]">
-                        Unlocks:{" "}
-                        <span className="font-medium text-[#3f7d58]">
-                          {task.unlockAsset}
-                        </span>
-                      </div>
-
-                      {isDaily && completionCount > 0 && (
-                        <div className="mt-2 inline-block rounded-full bg-[#f6faef] px-3 py-1 text-xs font-bold text-[#3f7d58]">
-                          Upgrade stage {Math.min(completionCount, 5)}
-                        </div>
+                      {editingTaskId !== task.id && (
+                        <button
+                          onClick={() => startEditingTask(task)}
+                          className="rounded-2xl border border-[#f8c8d0] bg-[#fff1f4] px-4 py-2 text-sm font-bold text-[#e85d75]"
+                        >
+                          Edit
+                        </button>
                       )}
                     </div>
-                  </label>
+                  </div>
                 )
               })}
             </div>
